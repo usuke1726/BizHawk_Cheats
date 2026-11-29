@@ -1,6 +1,8 @@
 
 local newMemReader, GetNameList_u32 = ___nitro_lib.newMemReader, ___nitro_lib.GetNameList_u32
 
+---@alias MDLNameFilter fun(name: string, type: "model" | "material" | "bone" | "mesh"): bool
+
 ---@class BoneDataFlags
 ---@field t bool
 ---@field rm bool
@@ -184,7 +186,8 @@ end
 ---@param begin int
 ---@param w Writer
 ---@param addrs_mat int[]
-local function read_MaterialList(begin, w, addrs_mat)
+---@param name_filter MDLNameFilter
+local function read_MaterialList(begin, w, addrs_mat, name_filter)
     local mem = newMemReader(begin)
     local texture_pairings_off = mem:r16()
     local palette_pairings_off = mem:r16()
@@ -197,8 +200,10 @@ local function read_MaterialList(begin, w, addrs_mat)
         "  - %d Materials"
     ), begin + texture_pairings_off, begin + palette_pairings_off, materialList.count))
     for i = 1, materialList.count do
-        local offset = materialList.data[i].v
-        read_Material(begin + offset, i, w, addrs_mat)
+        if name_filter(materialList.names[i].v, "material") then
+            local offset = materialList.data[i].v
+            read_Material(begin + offset, i, w, addrs_mat)
+        end
     end
     local texture_pairings = GetNameList_u32(newMemReader(begin + texture_pairings_off))
     if not texture_pairings then return end
@@ -225,7 +230,8 @@ end
 ---@param addrs_mat int[]
 ---@param addrs_bone int[]
 ---@param addrs_mesh AddrsMeshRange[]
-local function read_Model(begin, model_idx, w, addrs_mat, addrs_bone, addrs_mesh)
+---@param name_filter MDLNameFilter
+local function read_Model(begin, model_idx, w, addrs_mat, addrs_bone, addrs_mesh, name_filter)
     local mem = newMemReader(begin)
     local filesize = mem:r32()
     local render_cmds_off = mem:r32()
@@ -282,15 +288,19 @@ local function read_Model(begin, model_idx, w, addrs_mat, addrs_bone, addrs_mesh
         boneList.count, meshList.count
     ))
     for i = 1, boneList.count do
-        local offset = boneList.data[i].v
-        read_Bone(boneList_head + offset, i, w, addrs_bone)
+        if name_filter(boneList.names[i].v, "bone") then
+            local offset = boneList.data[i].v
+            read_Bone(boneList_head + offset, i, w, addrs_bone)
+        end
     end
     w:wl("\n")
     for i = 1, meshList.count do
-        local offset = meshList.data[i].v
-        read_Mesh(meshList_head + offset, i, w, addrs_mesh)
+        if name_filter(meshList.names[i].v, "mesh") then
+            local offset = meshList.data[i].v
+            read_Mesh(meshList_head + offset, i, w, addrs_mesh)
+        end
     end
-    read_MaterialList(materialList_head, w, addrs_mat)
+    read_MaterialList(materialList_head, w, addrs_mat, name_filter)
 end
 
 ---@alias MDL0ReadResult { addrs_mat: int[], addrs_bone: int[], addrs_mesh: AddrsMeshRange[] }
@@ -299,8 +309,10 @@ end
 --- - https://github.com/scurest/nsbmd_docs/blob/master/nsbmd_docs.txt#L164
 ---@param begin int `"MDL0"`があるアドレス
 ---@param writer_query WriterQuery ファイル名(`string`)または標準出力(`bool?`)
+---@param name_filter? MDLNameFilter
 ---@return MDL0ReadResult
-local function read_MDL0(begin, writer_query)
+local function read_MDL0(begin, writer_query, name_filter)
+    name_filter = name_filter or function() return true end
     local w = lib.path.w(writer_query)
     local mem = newMemReader(begin)
     local stamp = string.char(mem:r(4))
@@ -320,11 +332,13 @@ local function read_MDL0(begin, writer_query)
     w:wl(string.format("# MDL0\n  - range: 0x%08X -- 0x%08X (bound: 0x%X)\n  - %d Model%s\n", begin, begin + filesize, filesize, models.count, (models.count > 1 and "s" or "") ))
     local addrs_mat, addrs_bone, addrs_mesh = {}, {}, {}
     for i = 1, models.count do
-        local offset = models.data[i].v
-        if i > 1 then
-            w:wl("\n\n=====================================\n")
+        if name_filter(models.names[i].v, "model") then
+            local offset = models.data[i].v
+            if i > 1 then
+                w:wl("\n\n=====================================\n")
+            end
+            read_Model(begin + offset, i, w, addrs_mat, addrs_bone, addrs_mesh, name_filter)
         end
-        read_Model(begin + offset, i, w, addrs_mat, addrs_bone, addrs_mesh)
     end
     w:close()
     return {

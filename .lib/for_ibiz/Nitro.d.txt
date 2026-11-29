@@ -69,18 +69,24 @@
 ---@alias AddrsMeshRange {begin: int, iend: int}
 ---@alias MDL0ReadResult { addrs_mat: int[], addrs_bone: int[], addrs_mesh: AddrsMeshRange[] }
 
+---@alias JNTNameFilter fun(name: string): bool
+
 ---アニメーションデータの情報をダンプする
 ---@param begin int `"JNT0"`があるアドレス
 ---@param writer_query WriterQuery ファイル名(`string`)または標準出力(`bool?`)
+---@param name_filter? JNTNameFilter
 ---@return JNT0ReadResult
-local function read_JNT0(begin, writer_query) end
+local function read_JNT0(begin, writer_query, name_filter) end
+
+---@alias MDLNameFilter fun(name: string, type: "model" | "material" | "bone" | "mesh"): bool
 
 ---モデルデータの情報をダンプする
 --- - https://github.com/scurest/nsbmd_docs/blob/master/nsbmd_docs.txt#L164
 ---@param begin int `"MDL0"`があるアドレス
 ---@param writer_query WriterQuery ファイル名(`string`)または標準出力(`bool?`)
+---@param name_filter? MDLNameFilter
 ---@return MDL0ReadResult
-local function read_MDL0(begin, writer_query) end
+local function read_MDL0(begin, writer_query, name_filter) end
 
 ---@param begin? int
 ---@param inclusiveEnd? int

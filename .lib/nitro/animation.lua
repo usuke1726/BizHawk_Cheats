@@ -2,6 +2,8 @@
 
 local newMemReader, GetNameList_u32 = ___nitro_lib.newMemReader, ___nitro_lib.GetNameList_u32
 
+---@alias JNTNameFilter fun(name: string): bool
+
 ---@class TrackDataFlags
 ---@field no_channels bool
 ---@field no_translation_channels bool
@@ -233,8 +235,10 @@ end
 ---アニメーションデータの情報をダンプする
 ---@param begin int `"JNT0"`があるアドレス
 ---@param writer_query WriterQuery ファイル名(`string`)または標準出力(`bool?`)
+---@param name_filter? JNTNameFilter
 ---@return JNT0ReadResult
-local function read_JNT0(begin, writer_query)
+local function read_JNT0(begin, writer_query, name_filter)
+    name_filter = name_filter or function() return true end
     local w = lib.path.w(writer_query)
     local mem = newMemReader(begin)
     local stamp = string.char(mem:r(4))
@@ -256,10 +260,12 @@ local function read_JNT0(begin, writer_query)
     local addrs_pivot_mat = {}
     local addrs_basis_mat = {}
     for i = 1, animations.count do
-        local offset = animations.data[i].v
-        local a = begin + offset
-        addrs_anim[i] = a
-        tracks[i] = read_Animation(a, i, w, addrs_tr, addrs_rot, addrs_scl, addrs_pivot_mat, addrs_basis_mat)
+        if name_filter(animations.names[i].v) then
+            local offset = animations.data[i].v
+            local a = begin + offset
+            addrs_anim[i] = a
+            tracks[i] = read_Animation(a, i, w, addrs_tr, addrs_rot, addrs_scl, addrs_pivot_mat, addrs_basis_mat)
+        end
     end
     w:close()
     return {
