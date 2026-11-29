@@ -389,6 +389,7 @@ end
 
 local meshConv = {
 VTX_16 = {
+    name = MESH_COMMANDS.VTX_16,
     f = FixFloatConverter(3, 12),
     ---@param addr int
     ---@return {x: number, y: number, z: number}
@@ -408,6 +409,7 @@ VTX_16 = {
     end,
 },
 VTX_10 = {
+    name = MESH_COMMANDS.VTX_10,
     f = FixFloatConverter(3, 6),
     ---@param addr int
     ---@return {x: number, y: number, z: number}
@@ -429,6 +431,7 @@ VTX_10 = {
     end,
 },
 VTX_XY = {
+    name = MESH_COMMANDS.VTX_XY,
     f = FixFloatConverter(3, 12),
     ---@param addr int
     ---@return {x: number, y: number}
@@ -446,6 +449,7 @@ VTX_XY = {
     end,
 },
 VTX_XZ = {
+    name = MESH_COMMANDS.VTX_XZ,
     f = FixFloatConverter(3, 12),
     ---@param addr int
     ---@return {x: number, z: number}
@@ -463,6 +467,7 @@ VTX_XZ = {
     end,
 },
 VTX_YZ = {
+    name = MESH_COMMANDS.VTX_YZ,
     f = FixFloatConverter(3, 12),
     ---@param addr int
     ---@return {y: number, z: number}
@@ -480,6 +485,7 @@ VTX_YZ = {
     end,
 },
 VTX_DIFF = {
+    name = MESH_COMMANDS.VTX_DIFF,
     f = FixFloatConverter(0, 9),
     ---@param addr int
     ---@return {x: number, y: number, z: number}
@@ -501,6 +507,7 @@ VTX_DIFF = {
     end,
 },
 NORMAL = {
+    name = MESH_COMMANDS.NORMAL,
     f = FixFloatConverter(0, 9),
     ---@param addr int
     ---@return {x: number, y: number, z: number}
@@ -522,6 +529,7 @@ NORMAL = {
     end,
 },
 TEXCOORD = {
+    name = MESH_COMMANDS.TEXCOORD,
     f = FixFloatConverter(11, 4),
     ---@param addr int
     ---@return {x: number, y: number}
