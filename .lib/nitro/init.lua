@@ -12,6 +12,7 @@ Nitro = {
     find_all_MDL0 = model_lib.find_all_MDL0,
     find_all_JNT0 = anim_lib.find_all_JNT0,
     filter_mesh = model_lib.filter_mesh,
+    find_mesh_range = model_lib.find_mesh_range,
     mesh_commands = model_lib.mesh_commands,
     Bound3D = ___nitro_lib.Bound3D,
 }

@@ -640,10 +640,59 @@ local function filter_mesh(begin, iend, vtx_callback, callback)
     end
 end
 
+local function test_mesh_start(addr, count)
+    local i = addr
+    for _ = 1, count do
+        local v = r32(i)
+        i = i + 4
+        local is_mesh = is_mesh_command(v)
+        if not is_mesh then return false end
+        for j = 0, 3 do
+            local cmd = (v>>(8*j)) & 0xff
+            local pnum = commands[cmd][1]
+            i = i + pnum * 4
+        end
+    end
+    return true
+end
+
+---@param begin int
+---@param bound? int
+---@return {begin: int, iend: int}?
+local function find_mesh_range(begin, bound)
+    bound = bound or 0xfff
+    local i = begin & 0xfffffffc
+    local iend = begin + bound
+    local ret_start, ret_iend
+    while i <= iend do
+        local v = r32(i)
+        local is_mesh = v ~= 0 and is_mesh_command(v)
+        if not ret_start then
+            is_mesh = test_mesh_start(i, 10)
+            if is_mesh then
+                ret_start = i
+            end
+        elseif (not is_mesh) then
+            ret_iend = i
+            return {begin = ret_start, iend = ret_iend}
+        end
+        i = i + 4
+        if is_mesh then
+            for j = 0, 3 do
+                local cmd = (v>>(8*j)) & 0xff
+                local pnum = commands[cmd][1]
+                i = i + pnum * 4
+            end
+        end
+    end
+    return nil
+end
+
 return {
     read_MDL0 = read_MDL0,
     find_MDL0 = find_MDL0,
     find_all_MDL0 = find_all_MDL0,
     filter_mesh = filter_mesh,
     mesh_commands = mesh_commands,
+    find_mesh_range = find_mesh_range,
 }

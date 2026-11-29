@@ -119,6 +119,11 @@ local function find_all_JNT0(begin, inclusiveEnd, silent) end
 ---@param callback? fun(addr: int, info: {cmd: int, argnum: int, name: string}) 全命令に対するcallback (`addr`は`arg`の開始アドレス)
 local function filter_mesh(begin, iend, vtx_callback, callback) end
 
+---@param begin int
+---@param bound? int
+---@return {begin: int, iend: int}?
+local function find_mesh_range(begin, bound) end
+
 ---@enum Mesh_Commands
 local mesh_commands = {
     NOP = "NOP",
@@ -298,6 +303,7 @@ Nitro = {
     find_all_MDL0 = find_all_MDL0,
     find_all_JNT0 = find_all_JNT0,
     filter_mesh = filter_mesh,
+    find_mesh_range = find_mesh_range,
     mesh_commands = mesh_commands,
     Bound3D = Bound3D,
 }
