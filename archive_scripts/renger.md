@@ -1679,3 +1679,412 @@ function loop()
     update_text()
 end
 ```
+
+## 登場キャラ・ポケモンの見た目だけ変える(下のデータは確かX投稿時のもの)
+
+```lua
+local FATAddr = 0x02110AA0
+local FNTAddr = 0x02114C40
+
+local _, files = lib.FAT.read_FNT(FNTAddr, FATAddr)
+---@type [string, string][]
+local names = {
+{"leader_west.cat", "ohkido.cat"},
+{"sailor.cat", "daigo.cat"},
+{"heroine.cat", "haruka_rs.cat"},
+{"heroine_noride.cat", "haruka_eme.cat"},
+{"boy2.cat", "wataru.cat"}, -- 冒頭の少年
+{"middlem1.cat", "fire.cat"}, -- の父親
+{"laplace_man.cat", "yuuki_rs.cat"}, -- 右端のおじさん
+{"middlem2.cat", "takeshi.cat"}, -- 中央のおじさん
+{"littleboy2.cat", "tohru.cat"},
+{"youngw2.cat", "kasumi.cat"},
+{"operate.cat", "leaf.cat"},
+{"visitor.cat", "odamaki.cat"},
+{"middlew1.cat", "yuuki_eme.cat"},
+{"hitokage.dat", "groudon.dat"},
+{"kyamome.dat", "jyuputoru.dat"},
+{"crab.dat", "kyogre.dat"},
+{"kabigon.dat", "gyarados_d.dat"},
+{"plusle.dat", "raikou.dat"},
+{"laplace.dat", "pupurin.dat"},
+{"hellgar.dat", "unknown_ex.dat"},
+}
+local function F(name)
+    return Array.find(files, function(v) return v.name == name end)
+end
+
+for _, n in pairs(names) do
+    local d1 = F(n[1])
+    local d2 = F(n[2])
+    if d1 and d2 then
+        local a1 = d1.file_fat_addr
+        local a2 = d2.file_fat_addr
+        w32(a1, r32(a2))
+        w32(a1+4, r32(a2+4))
+    end
+end
+```
+
+## video28 オーキド一発ネタ
+
+```lua
+
+package.loaded["misc/ranger"] = nil
+local ranger = require "misc/ranger"
+local M, Y, Z = ranger.free_move, ranger.update_yasei, ranger.zukan_from_Rno
+-- ranger.pos_watch()
+
+M(0x02215280) -- state8 すべり坂用
+-- 落ちている最中に、 (x, y) = (0x035000, 0xD800)
+-- 着地した瞬間に 005003000000000000D80000 で検索すればよい
+
+local que = CntOnce(500)
+local waiting = false
+local done = false
+function loop()
+    if que() then
+        w32(0x0226CA60, 0x2)
+        waiting = true
+    end
+    if waiting then
+        if r16(0x023DF6FA) == 0xA8 then
+-- オーキド: ふむ…… わしにしね　と　いうんだな!...
+local d = "0400EA004C01ED0009013a0005000a00B500C000470147010A00CF009700AB009700AD002000A800200084008600D300A000AA0021000000"
+            lib.warr(0x023DF6EC, htob(d))
+            print("OK!!")
+            waiting = false
+            done = true
+        end
+    end
+    if done then
+        local x = r32(0x02215280)
+        local y = r32(0x02215288)
+        w32(0x02216DE0, x - 0x2800)
+        w32(0x02216DE8, y)
+        for i = 2, 24 do
+            local _h = 0x02216DE0 + 0x920*(i-1)
+            w32(_h, x+rand(-15, 15)*0x1000)
+            w32(_h+8, y-0x1000*rand(-10, 10))
+        end
+    end
+end
+
+-- 226CA60 => 会話が表示されるまでの時間(もしかしたら可変かも)(1フレームごとに減っていく)
+
+lib.irume.start(function()
+    local head = 0x03E78CE0
+    local as = {}
+    for i = 0, 16 do
+        as[i] = head + 0x40*i
+    end
+    local vol = 0x16
+    local p2 = 0x18
+    local c2 = Cnt(40)
+    return function()
+        c2()
+        local _p = round(c2.i*0x400/c2.n)
+        for i, a in pairs(as) do
+            w16(a+vol, 0x280)
+            w16(a+p2, _p)
+        end
+    end
+end)
+```
+
+## video28 ゴーゴー下手くそ4兄弟
+
+```lua
+-- バンギラスとヨーギラスを別ポケモンに
+w8(0x02270832, 0x6f)
+w8(0x022708EA, 0x6f)
+
+lib.irume.start(function()
+    local head = 0x03E78CE0
+    local as = {}
+    local prevs = {}
+    local ps = {}
+    local hat = {}
+    for i = 0, 16 do
+        as[i] = head + 0x40*i
+        prevs[i] = 0
+        ps[i] = 0
+        hat[i] = 0
+    end
+    local vol = 0x16
+    local p1 = 0x1f
+    local p2 = 0x18
+    local vib_speed = 0x25
+    local vib_depth = 0x26
+    local vib1 = 0x23
+    local time = 0x2c
+    local r1 = RC(30)
+    local r2 = RC(90)
+    local tone = 0x0e
+    local vols = {
+        0x400, 0x200, 0x4000, 0x800
+    }
+    local tones = {
+        [0x021B98FC] = 1,
+        [0x021B979C] = 2,
+        [0x021B9A1C] = 3,
+        [0x021B967C] = 4,
+    }
+    local session = 0x021B9ADC
+    local tone_a = 0x03E78E10
+    local r = RC(3)
+    local r2 = RC(20)
+    local hat_r = RC(60)
+    local function go(i)
+        local a = as[i]
+        local t = r8(a+time)
+        if t > prevs[i] then
+            t = math.max(rand(9, 0x15), t*2+rand(-2,4))
+            ps[i] = rand(-5,5)*0x8
+            -- if rand(1,2)==1 then
+                hat[i] = rand(-1, 1)*0x8
+            -- end
+        end
+        if t == 2 and rand(1, 3) == 1 then
+            ps[i] = ps[i] + rand(-3, 3)*0x20
+        end
+        prevs[i] = t
+        w8(a+time, t)
+        ps[i] = math.mod(ps[i] + hat[i], -0x800, 0x800)
+        w16(a+p2, ps[i])
+    end
+    local m = lib.at(head)
+    local waiting = false
+    local mode = 0
+    local k = DS.key.lis("L")
+    return function()
+        k()
+        -- Lを離すまで次の会話が表示されないようにする
+        if k:keydown() or k:holding() then
+            w8(0x022770D8, 0xff)
+        elseif k:keyup() then
+            w8(0x022770D8, 0x1)
+        end
+        local __t = r32(tone_a)
+        if waiting then
+            if __t == session then
+                waiting = false
+                mode = 5
+                printf("ACTIVE mode %d", mode)
+            elseif tones[__t] then
+                waiting = false
+                mode = tones[__t]
+                tones[__t] = nil
+                if mode == 3 then
+                    waiting = true
+                end
+                printf("ACTIVE mode %d", mode)
+            end
+        elseif __t == 0x02175A30 then
+            waiting = true
+            printf("WAITING mode %d", mode+1)
+        end
+        if within(mode, 1, 4) then
+            -- local i = 5
+            for i = 4, 7 do
+            -- if mode == 3 then i=4 end
+                w16(as[i]+vol, vols[mode])
+                go(i)
+            end
+        elseif mode > 4 then
+            for i = 4, 7 do
+                w16(as[i]+vol, 0x400)
+                go(i)
+            end
+        end
+        for i = 0, 3 do
+            if hat_r() then
+                hat[i] = rand(-1, 1)*0x8
+            end
+            local a = as[i]
+            if r() then
+                m:with(a+time):Tadd8(1, rand(-3,3), 1)
+            end
+            if r2() then
+                ps[i] = rand(-8, 8)*8
+            end
+            ps[i] = math.mod(ps[i] + hat[i], -0x400, 0x400)
+            w16(a+p2, ps[i])
+        end
+        -- m:with(as[3]+time):Tadd8(1, rand(-8,8), 1)
+    end
+end)
+```
+
+## video28 画面崩壊 & ジュプトルまみれ
+
+```lua
+
+
+package.loaded["misc/ranger"] = nil
+local ranger = require "misc/ranger"
+local M, Y, Z = ranger.free_move, ranger.update_yasei, ranger.zukan_from_Rno
+
+local found = false
+local idx = 0
+local pokes = {
+-- Z(148), -- ヘラクロス(ジュプトルにすると突進効果がなくなる)
+Z(163), -- ヤルキモノ
+Z(45), -- エアームド
+Z(79), -- ビリリダマ
+-- Z(100), -- プリン
+Z(160), -- グライガー
+Z(60), -- クロバット
+Z(168), -- ルージュラ
+
+-- Z(199), -- ニューラ
+-- Z(32), -- テッカニン
+-- Z(6), -- ウツボット
+
+-- Z(57), -- レアコイル
+-- Z(25), -- スピアー
+-- Z(200), -- アブソル
+}
+local head = 0x0226CF30 
+
+function loop()
+    if found then return end
+    for i = 0x780, 0x1DA0 do
+        local a = head + i
+        if r8(a) == 0xAA then
+            printf("- 0x%08X", a)
+            found = true
+            idx = idx + 1
+            w16(a, pokes[idx])
+            w16(a+0xa, 0x130)
+            w16(a+0xc, 0x1a0)
+            -- w8(a, 0xB3)
+        end
+        if r8(a) == 0x41 then
+            printf("crab 0x%08X", a)
+            idx = idx + 1
+            w16(a, pokes[idx])
+            w16(a+0xa, 0x130)
+            w16(a+0xc, 0x1a0)
+            w16(a+0x26, 0)
+        end
+        -- if r8(a) == 0x5A then
+        --     -- 効果なし
+        --     w16(a, Z(200))
+        --     printf("laplace 0x%08X", a)
+        --     w16(a+0xa, 0x130)
+        --     w16(a+0xc, 0x1a0)
+        -- end
+    end
+end
+
+local FATAddr = 0x02110AA0
+local FNTAddr = 0x02114C40
+local jupu = "jyuputoru.dat"
+
+local _, files = lib.FAT.read_FNT(FNTAddr, FATAddr)
+---@type [string, string][]
+local names = {
+{"heroine.cat", "daigo.cat"},
+{"heroine_noride.cat", "daigo.cat"},
+{"boy2.cat", "wataru.cat"}, -- 冒頭の少年
+{"middlem1.cat", "leaf.cat"}, -- の父親
+{"laplace_man.cat", "yuuki_rs.cat"}, -- 右端のおじさん
+{"middlem2.cat", "tohru.cat"}, -- 中央のおじさん
+{"sailor.cat", "odamaki.cat"},
+{"youngw2.cat", "kasumi.cat"},
+{"littleboy2.cat", "haruka_eme.cat"},
+
+{"laplace.dat", "unknown_ex.dat"},
+{"kabigon.dat", "gyarados_d.dat"},
+{"kurobat.dat", jupu},
+{"tekkanin.dat", jupu},
+{"yarukimono.dat", jupu},
+{"spear.dat", jupu},
+{"rarecoil.dat", jupu},
+{"absol.dat", jupu},
+{"airmd.dat", jupu},
+{"nyula.dat", jupu},
+{"heracros.dat", jupu},
+{"crab.dat", jupu},
+{"biriridama.dat", jupu},
+{"utsubot.dat", jupu},
+{"dogars.dat", jupu},
+{"purin.dat", jupu},
+{"guraigaa.dat", jupu},
+{"rougela.dat", jupu},
+{"plusle.dat", jupu},
+}
+
+local function F(name)
+    return Array.find(files, function(v) return v.name == name end)
+end
+
+for _, n in pairs(names) do
+    local d1 = F(n[1])
+    local d2 = F(n[2])
+    if d1 and d2 then
+        local a1 = d1.file_fat_addr
+        local a2 = d2.file_fat_addr
+        w32(a1, r32(a2))
+        w32(a1+4, r32(a2+4))
+    end
+end
+
+
+
+lib.irume.start(function()
+    local head = 0x03E78CE0
+    local as = {}
+    for i = 0, 16 do
+        as[i] = head + 0x40*i
+    end
+    local vol = 0x16
+    local p1 = 0x1f
+    local p2 = 0x18
+    local vib_speed = 0x25
+    local vib_depth = 0x26
+    local vib1 = 0x23
+    local time = 0x2c
+    local r1 = RC(30)
+    local r2 = RC(90)
+    local v = ValueUpdater(10, -0x80, 0x80, "isin")
+    return function()
+        v()
+        for i, a in pairs(as) do
+            w8(a+p1,0x9)
+            w16(a+vol, 0x60)
+            w16(a+p2, v.v)
+        end
+    end
+end)
+
+-- 少し後に実行(背景横振動、ダイアログボックス移動)
+
+local r = RC(60)
+local y = 0
+local x = 0
+local rlxy = RL(420)
+local dx = 0
+local dy = 0x8
+local rl = RL(500)
+local r2 = RC(60)
+SET_LOOP("bug_gamen", function()
+    add16(0x04000010, rand(-0x20,0x20))
+    if rlxy() then
+        if r() then
+            dx = rand(-2, 2)*0x4
+        end
+        if r() then
+            dy = rand(-2, 2)*0x4
+        end
+    end
+    y = (y + dy) % 0x10000
+    x = (x + dx) % 0x10000
+    w16(0x04000016, y)
+    w16(0x04000014, x)
+    if rl() and r2() then
+        w8(0x04000000, rand(0x18, 0x1f))
+    end
+end)
+```

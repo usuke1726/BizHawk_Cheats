@@ -1,12 +1,63 @@
 
 # どうぶつの森
 
-名前案:
-ちーたら(女)
-ゴそほネぬ村
+## テキスト
 
+基本Shift-JIS、以下、特殊記法
 
-video6 タイトル画面
+```
+コマンド "1A"
+
+1A <len> <args>
+※lenは"1A"から数えたバイト数。
+
+<args>一覧:
+- FF 00 00 <id> => 色変更
+    - <id:0>: 黒(デフォ)
+    - <id:1>: オレンジ
+    - <id:2>: やや薄い青
+    - <id:3>: 紫
+    - <id:4>: 灰色
+    - <id:5>: 青
+    - <id:6>: 赤
+- FF 02 00 01 <args>
+    - 漢字のふりがな
+    - その直後に漢字が続く
+- 04 <id> 00 => 名前
+    - <id:0>: 主人公名
+    - <id:1>: 「うんてんしゅ」
+    - <id:3>: 村名
+- 01 00 00 <time(unsigned 2byte LE)>
+    - 少し待機してから続きの文字を表示する
+    - 待機時間は大体time/20秒
+- 01 01 00 00 00
+    - 一旦カーソルを表示し、タッチしたら続きの文字を表示する
+- 01 02 00 00 00
+    - 文字送り処理をスキップして一気に表示する分まで表示する
+
+基本的に、3行分表示したら次のページ。
+※2行目でページ送りするには\n\nと2回入れる
+```
+
+```
+0x0238C646
+                  82 B1 82 B1 82 AA 81 40 1A 06
+                   こ    こ     が   　  <色変更>
+FF 00 00 05 1A 05 04 00 00 82 C1 82 D8 1A 06 FF
+             <主人公名>     っ    ぺ    <色変更>
+00 00 00 82 AA 1A 07 01 00 00 05 00 0A 83 7D 83
+           が     <少し間をおく>     \n   マ  ド
+68 83 93 83 69 82 C9 81 40 1A 08 FF 02 00 01 82
+    ン    ナ     に   　    <ふりがな>       か
+A9 95 CF 82 ED 82 E9 1A 0A FF 02 00 01 82 DE 82
+     変   わ     る     <ふりがな>       む  ら
+E7 91 BA 0A 1A 05 04 03 00 1A 0A FF 02 00 01 82
+     村  \n   <村名>        <ふりがな>       む
+DE 82 E7 91 BA 82 BE 82 D7
+     ら    村   だ     べ
+```
+
+## video6 タイトル画面
 
 ```lua
 local function set_utsu()
@@ -752,4 +803,575 @@ end)
 for name, c in pairs(cnt) do
     printf("%s: %d", name, c)
 end
+```
+
+## メッシュいじり(video28で使おうか検討したがボツにした)
+
+```lua
+-- どう森 出入りするたびにmeshをスケーリングする
+local vtx16 = MESH_LIB.VTX_16
+local vtxxy = MESH_LIB.VTX_XY
+local vtxxz = MESH_LIB.VTX_XZ
+local vtxyz = MESH_LIB.VTX_YZ
+local vtxd = MESH_LIB.VTX_DIFF
+
+
+local doing = false
+local smaller_scales = {
+    1, 5, 10, 20, 40, 50, 80,
+}
+local bigger_scales = {
+    100, 120, 140, 160, 180, 200,
+    250, 300, 350, 400,
+}
+local function random_scale()
+    if rand(1, 2) == 1 then
+        return smaller_scales[rand(1, #smaller_scales)]
+    else return bigger_scales[rand(1, #bigger_scales)]
+    end
+end
+
+
+local function go()
+local xscl = random_scale() / 100
+local yscl = random_scale() / 100
+local zscl = random_scale() / 100
+local r = RC(10)
+
+
+    doing = false
+local _, addrs = lib.find_all(0x02000000, 0x023fffff, ascii("Lfoot1"), nil, nil, true)
+
+for _, addr in pairs(addrs) do
+if r() then
+    xscl = random_scale() / 100
+    yscl = random_scale() / 100
+    zscl = random_scale() / 100
+end
+local i = addr
+for _ = 1, 30 do
+local mesh = Nitro.find_mesh_range(i, 0x2fff)
+if mesh then
+    i = mesh.iend + 1
+    -- printf("FOUND (from 0x%08X): 0x%08X, 0x%08X", addr, mesh.begin, mesh.iend)
+Nitro.filter_mesh(mesh.begin, mesh.iend, function(addr, info)
+    if info.name == vtx16.name then
+        local pos = vtx16.read(addr)
+        pos.x = pos.x * xscl
+        pos.y = pos.y * yscl
+        pos.z = pos.z * zscl
+        vtx16.write(addr, pos)
+    elseif info.name == vtxd.name then
+        local pos = vtxd.read(addr)
+        pos.x = pos.x * xscl
+        pos.y = pos.y * yscl
+        pos.z = pos.z * zscl
+        vtxd.write(addr, pos)
+    elseif info.name == vtxxy.name then
+        local pos = vtxxy.read(addr)
+        pos.x = pos.x * xscl
+        pos.y = pos.y * yscl
+        vtxxy.write(addr, pos)
+    elseif info.name == vtxyz.name then
+        local pos = vtxyz.read(addr)
+        pos.y = pos.y * yscl
+        pos.z = pos.z * zscl
+        vtxyz.write(addr, pos)
+    elseif info.name == vtxxz.name then
+        local pos = vtxxz.read(addr)
+        pos.x = pos.x * xscl
+        pos.z = pos.z * zscl
+        vtxxz.write(addr, pos)
+    end
+end)
+else break
+end
+end
+
+end
+
+end
+
+local waiting = true
+function loop()
+    if doing then return end
+    if waiting then
+        local addr = r32(0x021C5F70)
+        if within(addr, 0x02000000, 0x023f0000) then
+            local chunk = r32(addr + 0x38)
+            -- check chunk "grl\0"
+            if chunk == 0x006C7267 then
+                waiting = false
+                doing = true
+                print("GO!!")
+                lib.timer.setTimeout(10, go)
+            end
+        end
+    else
+        if r32(0x021C5F70) == 0 then
+            waiting = true
+        end
+    end
+end
+```
+
+
+### その2 時間経過でも変わるようにする? (やはりボツ)
+
+```lua
+local vtx16 = MESH_LIB.VTX_16
+local vtxxy = MESH_LIB.VTX_XY
+local vtxxz = MESH_LIB.VTX_XZ
+local vtxyz = MESH_LIB.VTX_YZ
+local vtxd = MESH_LIB.VTX_DIFF
+
+
+local doing = false
+local smaller_scales = {
+    1, 5, 10, 20, 40, 50, 80,
+}
+local bigger_scales = {
+    100, 120, 140, 160, 180, 200,
+    250, 300, 350, 400,
+}
+local function random_scale()
+    if rand(1, 2) == 1 then
+        return smaller_scales[rand(1, #smaller_scales)]
+    else return bigger_scales[rand(1, #bigger_scales)]
+    end
+end
+
+---@type {type: "16"|"xy"|"yz"|"xz"|"diff", x: int, y: int, z: int, addr: int}[][]
+local vals = {}
+
+local function go()
+vals = {}
+
+-- local xscl = 2.0
+-- local yscl = 4.0
+-- local zscl = 4.0
+local xscl = random_scale() / 100
+local yscl = random_scale() / 100
+local zscl = random_scale() / 100
+local r = RC(10)
+
+
+    doing = false
+local _, addrs = lib.find_all(0x02000000, 0x023fffff, ascii("Lfoot1"), nil, nil, true)
+
+for _, addr in pairs(addrs) do
+if r() then
+    xscl = random_scale() / 100
+    yscl = random_scale() / 100
+    zscl = random_scale() / 100
+end
+local i = addr
+local _vals = {}
+for _ = 1, 30 do
+local mesh = Nitro.find_mesh_range(i, 0x2fff)
+if mesh then
+    i = mesh.iend + 1
+    -- printf("FOUND (from 0x%08X): 0x%08X, 0x%08X", addr, mesh.begin, mesh.iend)
+Nitro.filter_mesh(mesh.begin, mesh.iend, function(addr, info)
+    local vx, vy, vz, T = 0, 0, 0, nil
+    if info.name == vtx16.name then
+        local pos = vtx16.read(addr)
+        vx=pos.x vy=pos.y vz=pos.z T="16"
+        pos.x = pos.x * xscl
+        pos.y = pos.y * yscl
+        pos.z = pos.z * zscl
+        vtx16.write(addr, pos)
+    elseif info.name == vtxd.name then
+        local pos = vtxd.read(addr)
+        vx=pos.x vy=pos.y vz=pos.z T="diff"
+        pos.x = pos.x * xscl
+        pos.y = pos.y * yscl
+        pos.z = pos.z * zscl
+        vtxd.write(addr, pos)
+    elseif info.name == vtxxy.name then
+        local pos = vtxxy.read(addr)
+        vx=pos.x vy=pos.y T="xy"
+        pos.x = pos.x * xscl
+        pos.y = pos.y * yscl
+        vtxxy.write(addr, pos)
+    elseif info.name == vtxyz.name then
+        local pos = vtxyz.read(addr)
+        vy=pos.y vz=pos.z T="yz"
+        pos.y = pos.y * yscl
+        pos.z = pos.z * zscl
+        vtxyz.write(addr, pos)
+    elseif info.name == vtxxz.name then
+        local pos = vtxxz.read(addr)
+        vx=pos.x vz=pos.z T="xz"
+        pos.x = pos.x * xscl
+        pos.z = pos.z * zscl
+        vtxxz.write(addr, pos)
+    end
+    if T then
+        table.insert(_vals, {type=T, x=vx,y=vy,z=vz,addr=addr})
+    end
+end)
+else break
+end
+table.insert(vals, _vals)
+end
+
+end
+
+-- 23FA7E0
+
+end
+
+local waiting = true
+local v_r = RC(600)
+function loop()
+    if doing then return end
+    if waiting then
+        local addr = r32(0x021C5F70)
+        if within(addr, 0x02000000, 0x023f0000) then
+            local chunk = r32(addr + 0x38)
+            -- grl\0
+            if chunk == 0x006C7267 then
+                waiting = false
+                doing = true
+                print("GO!!")
+                lib.timer.setTimeout(10, go)
+            end
+        end
+    else
+        if r32(0x021C5F70) == 0 then
+            waiting = true
+        end
+    end
+    for _, _vals in pairs(vals) do
+        local xscl = random_scale() / 100
+        local yscl = random_scale() / 100
+        local zscl = random_scale() / 100
+    if v_r() then
+        for _, d in pairs(_vals) do
+            if d.type == "16" then
+                vtx16.write(d.addr, {x=d.x*xscl, y=d.y*yscl, z=d.z*zscl})
+            elseif d.type == "diff" then
+                vtxd.write(d.addr, {x=d.x*xscl, y=d.y*yscl, z=d.z*zscl})
+            elseif d.type == "xy" then
+                vtxxy.write(d.addr, {x=d.x*xscl, y=d.y*yscl})
+            elseif d.type == "yz" then
+                vtxyz.write(d.addr, {y=d.y*yscl, z=d.z*zscl})
+            elseif d.type == "xz" then
+                vtxxz.write(d.addr, {x=d.x*xscl, z=d.z*zscl})
+            end
+        end
+    end
+    end
+end
+```
+
+## video28 バイト終わり
+
+```lua
+local waiting = true
+local doing = false
+
+local vtx16 = MESH_LIB.VTX_16
+local vtxxy = MESH_LIB.VTX_XY
+local vtxxz = MESH_LIB.VTX_XZ
+local vtxyz = MESH_LIB.VTX_YZ
+local vtxd = MESH_LIB.VTX_DIFF
+
+local function go()
+doing = false
+local _, addrs = lib.find_all(0x02000000, 0x023fffff, ascii("Lfoot1"), nil, nil, true)
+
+local xscl = 200 / 100
+local yscl = 200 / 100
+local zscl = 200 / 100
+local xtr, ytr, ztr = 0, 0, 0
+
+for _, addr in pairs(addrs) do
+xscl = 400 xtr=-1
+-- xscl = 450
+-- yscl = 250
+local i = addr
+for _ = 1, 30 do
+local mesh = Nitro.find_mesh_range(i, 0x2fff)
+if mesh then
+    i = mesh.iend + 1
+Nitro.filter_mesh(mesh.begin, mesh.iend, function(addr, info)
+    if info.name == vtx16.name then
+        local pos = vtx16.read(addr)
+        local _x = math.abs(pos.x)
+        pos.x = pos.x * xscl+xtr
+        pos.y = pos.y * yscl+ytr
+        pos.z = pos.z * zscl+ztr
+        vtx16.write(addr, pos)
+    elseif info.name == vtxd.name then
+        local pos = vtxd.read(addr)
+        pos.x = pos.x * xscl+xtr
+        pos.y = pos.y * yscl+ytr
+        pos.z = pos.z * zscl+ztr
+        vtxd.write(addr, pos)
+    elseif info.name == vtxxy.name then
+        local pos = vtxxy.read(addr)
+        pos.x = pos.x * xscl+xtr
+        pos.y = pos.y * yscl+ytr
+        vtxxy.write(addr, pos)
+    elseif info.name == vtxyz.name then
+        local pos = vtxyz.read(addr)
+        pos.y = pos.y * yscl+ytr
+        pos.z = pos.z * zscl+ztr
+        vtxyz.write(addr, pos)
+    elseif info.name == vtxxz.name then
+        local pos = vtxxz.read(addr)
+        pos.x = pos.x * xscl+xtr
+        pos.z = pos.z * zscl+ztr
+        vtxxz.write(addr, pos)
+    end
+end)
+else break
+end
+end
+
+end
+
+local __found, addr = lib.find(0x02000000, 0x023fffff, ascii("head11a"))
+
+
+xscl = 400 xtr=-1
+ztr = 1.0
+-- xscl = 450
+-- yscl = 250
+local i = addr
+for _ = 1, 30 do
+local mesh = Nitro.find_mesh_range(i, 0x2fff)
+if mesh then
+    i = mesh.iend + 1
+Nitro.filter_mesh(mesh.begin, mesh.iend, function(addr, info)
+    if info.name == vtx16.name then
+        local pos = vtx16.read(addr)
+        local _x = math.abs(pos.x)
+        pos.x = pos.x * xscl+xtr
+        pos.y = pos.y * yscl+ytr
+        pos.z = pos.z * zscl+ztr
+        vtx16.write(addr, pos)
+    elseif info.name == vtxd.name then
+        local pos = vtxd.read(addr)
+        pos.x = pos.x * xscl+xtr
+        pos.y = pos.y * yscl+ytr
+        pos.z = pos.z * zscl+ztr
+        vtxd.write(addr, pos)
+    elseif info.name == vtxxy.name then
+        local pos = vtxxy.read(addr)
+        pos.x = pos.x * xscl+xtr
+        pos.y = pos.y * yscl+ytr
+        vtxxy.write(addr, pos)
+    elseif info.name == vtxyz.name then
+        local pos = vtxyz.read(addr)
+        pos.y = pos.y * yscl+ytr
+        pos.z = pos.z * zscl+ztr
+        vtxyz.write(addr, pos)
+    elseif info.name == vtxxz.name then
+        local pos = vtxxz.read(addr)
+        pos.x = pos.x * xscl+xtr
+        pos.z = pos.z * zscl+ztr
+        vtxxz.write(addr, pos)
+    end
+end)
+else break
+end
+end
+
+end
+
+local rl = RL(220)
+local v = ValueUpdater(29, -2000, 0x1000, "parabola"):w16(0x02347906)
+function loop()
+    if waiting then
+        local addr = r32(0x021C5F70)
+        if within(addr, 0x02000000, 0x023f0000) then
+            local chunk = r32(addr + 0x38)
+            -- grl\0
+            if chunk == 0x006C7267 then
+                waiting = false
+                doing = true
+                print("GO!!")
+                lib.timer.setTimeout(10, go)
+            end
+        end
+    end
+    if waiting or doing then
+        return
+    end
+    if rl() then
+        w16(0x0234794E, 0x3000)
+        v()
+    end
+end
+```
+
+## video28 巨大化 ほかメッシュいじり試行錯誤の痕跡
+
+```lua
+local vtx16 = MESH_LIB.VTX_16
+local vtxxy = MESH_LIB.VTX_XY
+local vtxxz = MESH_LIB.VTX_XZ
+local vtxyz = MESH_LIB.VTX_YZ
+local vtxd = MESH_LIB.VTX_DIFF
+
+
+local doing = false
+local smaller_scales = {
+    1, 5, 10, 20, 40, 50, 80,
+}
+local bigger_scales = {
+    100, 120, 140, 160, 180, 200,
+    250, 300, 350, 400,
+}
+local function random_scale()
+    return 200
+    -- if rand(1, 6) == 1 then
+    --     return smaller_scales[rand(1, #smaller_scales)]
+    -- else return bigger_scales[rand(1, #bigger_scales)]
+    -- end
+end
+
+
+local function go()
+
+-- local xscl = 2.0
+-- local yscl = 4.0
+-- local zscl = 4.0
+local xscl = random_scale() / 100
+local yscl = random_scale() / 100
+local zscl = random_scale() / 100
+local r = RC(10)
+
+
+    doing = false
+local _, addrs = lib.find_all(0x02000000, 0x023fffff, ascii("Lfoot1"), nil, nil, true)
+local __found, addr = lib.find(0x02000000, 0x023fffff, ascii("head11a"))
+if __found then
+    table.insert(addrs, addr)
+end
+
+for _, addr in pairs(addrs) do
+if r() then
+    xscl = random_scale() / 100
+    yscl = random_scale() / 100
+    zscl = random_scale() / 100
+end
+-- xscl = 400
+xscl = 400
+yscl = 250
+local i = addr
+for _ = 1, 30 do
+local mesh = Nitro.find_mesh_range(i, 0x2fff)
+if mesh then
+    i = mesh.iend + 1
+    -- printf("FOUND (from 0x%08X): 0x%08X, 0x%08X", addr, mesh.begin, mesh.iend)
+Nitro.filter_mesh(mesh.begin, mesh.iend, function(addr, info)
+    if info.name == vtx16.name then
+        local pos = vtx16.read(addr)
+        local _x = math.abs(pos.x)
+        pos.x = pos.x * xscl
+        pos.y = pos.y * yscl
+        pos.z = pos.z * zscl
+        vtx16.write(addr, pos)
+    elseif info.name == vtxd.name then
+        local pos = vtxd.read(addr)
+        pos.x = pos.x * xscl
+        pos.y = pos.y * yscl
+        pos.z = pos.z * zscl
+        vtxd.write(addr, pos)
+    elseif info.name == vtxxy.name then
+        local pos = vtxxy.read(addr)
+        pos.x = pos.x * xscl
+        pos.y = pos.y * yscl
+        vtxxy.write(addr, pos)
+    elseif info.name == vtxyz.name then
+        local pos = vtxyz.read(addr)
+        pos.y = pos.y * yscl
+        pos.z = pos.z * zscl
+        vtxyz.write(addr, pos)
+    elseif info.name == vtxxz.name then
+        local pos = vtxxz.read(addr)
+        pos.x = pos.x * xscl
+        pos.z = pos.z * zscl
+        vtxxz.write(addr, pos)
+    end
+end)
+else break
+end
+end
+
+end
+
+end
+
+local waiting = true
+function loop()
+    if doing then return end
+    if waiting then
+        local addr = r32(0x021C5F70)
+        if within(addr, 0x02000000, 0x023f0000) then
+            local chunk = r32(addr + 0x38)
+            -- grl\0
+            if chunk == 0x006C7267 then
+                waiting = false
+                doing = true
+                print("GO!!")
+                lib.timer.setTimeout(10, go)
+            end
+        end
+    else
+        if r32(0x021C5F70) == 0 then
+            waiting = true
+        end
+    end
+end
+
+-- video28で使ったイルーム
+lib.irume.start(function()
+    local head = 0x03ec8640
+    local as = {}
+    local prevs = {}
+    local ps = {}
+    local spd = {}
+    local spd_r = RC(40)
+    for i = 0, 15 do
+        as[i] = head + 0x40*i
+        prevs[i] = 0
+        ps[i] = 0
+        spd[i] = 1
+    end
+    local time = 0x2c
+    local p1 = 0x12
+    local p2 = 0x13
+    local vib_speed = 0x25
+    local vib_depth = 0x27
+    local vol = 0x16
+    local c = Cnt(5, #ps)
+    return function()
+        c()
+        for i, a in pairs(as) do
+            if spd_r() then
+                spd[i] = rand(5, 15)/10
+            end
+            w16(a+vol, 0x100)
+            ps[i] = math.mod(ps[i]+0x10+rand(-1,1), -0x800, 0x800)
+            local _p = ps[i]
+            _p = _p - 0x1000
+            if _p < 0 then
+                _p = 0x10000+_p
+            end
+            w16(a+p1, (_p>>8) | ((_p&0xff)<<8))
+            local t = r8(a+time)
+            if t > prevs[i] then
+                t = round(t*spd[i]) + rand(-1, 1)
+                t = clamp(t, 1, 0x20)
+            end
+            prevs[i] = t
+            w8(a+time, t)
+        end
+    end
+end)
 ```

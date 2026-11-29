@@ -1480,3 +1480,175 @@ function loop()
     update_akira()
 end
 ```
+
+## アニメーションクロック調査
+
+
+レオのシーン
+
+```
+最初
+22E5470
+少し戻って22E5450
+
+31 01 75 01 44 55 00 00 8C 00 00 00 B8 53 2E 02
+F0 54 2E 02 20 ED 11 02 64 54 2E 02 70 54 2E 02
+<00 C0 00 00> {00 10 00 00}
+
+ちょっと後
+22E5A88
+
+少し戻って22E5A60
+
+2D 01 2E 01 2F 01 30 01 31 01 00 00 44 55 00 00
+8C 00 00 00 D0 59 2E 02 08 5B 2E 02 20 ED 11 02
+7C 5A 2E 02 88 5A 2E 02 <00 00 00 00> {00 10 00 00}
+
+<ループする部分のtimer?> {ループしない部分のtimer?}
+
+大分経った後
+0x022E5200
+少し戻って22E51E0
+
+00 00 00 00 44 55 00 00 8C 00 00 00 F8 50 2E 02
+80 52 2E 02 20 ED 11 02 F4 51 2E 02 00 52 2E 02
+<00 40 03 00> {00 10 00 00}
+```
+
+この `[44 55 00 00 8C 00 00 00]` がミソか！？
+これが見つかったら、そのアドレス+0x1c
+
+そして、そのときのアニメーションの開始アドレスは、
+`{}`の直後、つまりアドレス+0x24にある
+
+```lua
+-- 動き崩壊サンプルコード
+-- レオ
+local _, addrs = lib.find_all(0x02200000, 0x022fffff, htob("445500008C000000"))
+local anims = {}
+local frames = {}
+for i, addr in pairs(addrs) do
+    anims[i] = r32(addr+0x24)
+    frames[anims[i]] = r16(anims[i]+4)<<12
+end
+
+local r = RC(5)
+function loop()
+    if r() then
+        for i, a in pairs(addrs) do
+            w32(a+0x24, anims[rand(1, #anims)])
+        end
+    end
+    for i, a in pairs(addrs) do
+        w32(a+0x1c, (r32(a+0x1c)+rand(1, 4)*0x1000)%frames[r32(a+0x24)])
+        add32(a+0x20, 0x1000)
+    end
+end
+
+```
+
+
+## video28 にしきがお
+
+```lua
+CLS()
+-- Nitro.find_all_MDL0()
+local addrs = {
+    0x0215DA60,
+    0x0215E034,
+    0x022310C7,
+    0x02247294,
+    0x02249234,
+    0x02249808,
+    0x0224EEC4,
+    0x02253450,
+    0x0226F7D8,
+    0x02275900,
+    0x0227B17C,
+    0x022805A8,
+    0x02282768,
+    0x02296094,
+    0x022A1694,
+    0x022A806C,
+    0x022A96B4,
+    0x022B8C20,
+    0x022BB910,
+    0x022BD1F0,
+    0x022DBF4C,
+    0x022E263C,
+    0x022E3BCC,
+    0x022F0AD4,
+    0x022F4094,
+    0x022F598C,
+    0x022FB0B8,
+    0x0230BD8C,
+    0x0230E1F8,
+    0x02311E0C,
+    0x02318170,
+    0x0231D7B0,
+    0x02328840,
+}
+
+local vtx16 = MESH_LIB.VTX_16
+local vtxxy = MESH_LIB.VTX_XY
+local vtxyz = MESH_LIB.VTX_YZ
+local vtxxz = MESH_LIB.VTX_XZ
+
+local xscl, yscl, zscl = 1, 1, 1
+local xd, yd, zd = 0, 0, 0
+
+
+for _, addr in pairs(pick(addrs, {
+range(10, 12)
+})) do
+local meshes = Nitro.read_MDL0(addr, 0).addrs_mesh
+for _, mesh in pairs(meshes) do
+Nitro.filter_mesh(mesh.begin, mesh.iend, function(a, info)
+    local n = info.name
+    xscl = 3.0
+    yscl = 4.0
+    zscl = 1.0
+    yd = -3
+    -- yd = 0
+    zd = 5
+    if n == vtx16.name then
+        local pos = vtx16.read(a)
+        if within(pos.y, 0.1, 0.3) then
+            xscl = 9.0
+            -- xscl = 5.0
+        end
+        if within(pos.y, 0.4, 0.9) then
+            if within(pos.x, -2, 2) then
+                yd = yd - math.abs(pos.x)*2
+                zd = 7
+            end
+        end
+        if within(pos.y, -100, -0.1) then
+            yd = -5
+            zd = 2
+            xscl = clamp(1+pos.y*3, 0, 1)
+        end
+        pos.x = pos.x * xscl + xd
+        pos.y = pos.y * yscl + yd
+        pos.z = pos.z * zscl + zd
+        vtx16.write(a, pos)
+    elseif n == vtxxy.name then
+        local pos = vtxxy.read(a)
+        pos.x = pos.x * xscl + xd
+        pos.y = pos.y * yscl + yd
+        vtxxy.write(a, pos)
+    elseif n == vtxyz.name then
+        local pos = vtxyz.read(a)
+        pos.y = pos.y * yscl + yd
+        pos.z = pos.z * zscl + zd
+        vtxyz.write(a, pos)
+    elseif n == vtxxz.name then
+        local pos = vtxxz.read(a)
+        pos.x = pos.x * xscl + xd
+        pos.z = pos.z * zscl + zd
+        vtxxz.write(a, pos)
+    end
+end)
+end
+end
+```
