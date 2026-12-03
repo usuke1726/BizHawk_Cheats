@@ -834,3 +834,156 @@ end
 </div>
 </details>
 
+
+## video29
+
+```lua
+local function go()
+lib.fill_in(0x041ca00, 0x041dfff, 0xf8) -- 画面を白くする
+
+-- CC9038 から0xe0ごと
+
+-- CC8A08 x scale
+-- CC8A04 z scale
+-- CC8A00 y scale
+-- CC8A18 y val
+-- CC8A1C z val
+-- CC8A20 x val
+
+local update_y_scale = (function()
+local y_orig = itof32(0x40000000)
+local y_val = y_orig
+local y_target = y_orig
+local addr = 0xCC8A00
+local v = itof32(0x3F800000) -- 1.0
+local target = v
+local r = RC(60)
+local c = RC(120)
+local targets = {
+0.3,
+0.75,
+0.9,
+1.0,
+1.5,
+}
+return function()
+    if r() or c() then
+        c.i = 0
+        while true do
+            local _t = targets[rand(1, #targets)]
+            if target ~= _t then
+                target = _t
+                break
+            end
+        end
+        if target > 1.0 then
+            y_target = y_orig + (target - 1.0)*1.5
+        elseif target < 0.5 then
+            y_target = y_orig + 2
+        else y_target = y_orig
+        end
+    end
+    v = lerp(v, target, 0.1)
+    y_val = lerp(y_val, y_target, 0.1)
+    w32(addr, ftoi32(v))
+    w32(0xCC8A18, ftoi32(y_val))
+end
+end)()
+
+local update_z_scale = (function()
+local z_orig = itof32(0x41f00000)
+local z_val = z_orig
+local z_target = z_orig
+local addr = 0xCC8A04
+local v = itof32(0x3F800000) -- 1.0
+local target = v
+local r = RC(60)
+local c = RC(120)
+local targets = {
+0.01,
+0.2,
+1.0,
+4.0,
+}
+return function()
+    if r() or c() then
+        c.i = 0
+        while true do
+            local _t = targets[rand(1, #targets)]
+            if target ~= _t then
+                target = _t
+                break
+            end
+        end
+        if target > 1.0 then
+            z_target = z_orig + (1.0 - target)*8.5
+        else z_target = z_orig
+        end
+    end
+    v = lerp(v, target, 0.1)
+    z_val = lerp(z_val, z_target, 0.1)
+    w32(addr, ftoi32(v))
+    w32(0xCC8A1C, ftoi32(z_val))
+end
+end)()
+
+local update_x_scale = (function()
+local addr = 0xCC8A08
+local v = 3.0
+local target = v
+local r = RC(30)
+local c = RC(90)
+return function()
+    if r() or c() then
+        c.i = 0
+        target = rand(5, 30)/10
+    end
+    v = lerp(v, target, 0.1)
+    w32(addr, ftoi32(v))
+end
+end)()
+
+
+local head = 0xCC9038
+local as = {}
+local vs = {}
+local idxes = Array.flat({
+range(1, 4),
+range(10, 16),
+})
+for _, i in pairs(idxes) do
+    local a = head + 0xe0*(i-1)
+    vs[a+0] = itof32(r32(a+0))
+    vs[a+4] = itof32(r32(a+4))
+    vs[a+8] = itof32(r32(a+8))
+end
+local r = RC(10)
+local ready = RL(220)
+SET_LOOP("main", function()
+    if not ready() then return end
+    update_x_scale()
+    update_y_scale()
+    update_z_scale()
+    for a, v in pairs(vs) do
+        local cur = itof32(r32(a))
+        cur = cur + rand(-40, 40)/100
+        if r() then
+            cur = v
+        end
+        w32(a, ftoi32(cur))
+    end
+end)
+
+end
+
+local done = false
+local a = 0x3870
+function loop()
+    if done then return end
+    if r32(a) == 0x45E000 then
+        printf("START!!!")
+        done = true
+        go()
+    end
+end
+```
