@@ -84,6 +84,39 @@ function FixFloatConverter(y, z)
     assert(y >= 0 and z >= 0, "y or z is negative")
     return setmetatable({y = y, z = z}, {__index = FixFloatConverterObj})
 end
+---@param v int
+---@return number
+local function _itof32(v)
+    return (string.unpack("f", string.pack("I4", v)))
+end
+---@param v number
+---@return int
+local function _ftoi32(v)
+    return (string.unpack("I4", string.pack("f", v)))
+end
+itof32 = _itof32
+ftoi32 = _ftoi32
+---@class FloatConverterObj
+---@field protected intfmt string
+local FloatConverterObj = {}
+---@param v number
+---@return int
+function FloatConverterObj:toi(v)
+    return (string.unpack(self.intfmt, string.pack("f", v)))
+end
+---@param v int
+---@return number
+function FloatConverterObj:tof(v)
+    return (string.unpack("f", string.pack(self.intfmt, v)))
+end
+---@param size 2|4
+---@return FloatConverterObj
+local function FloatConverter(size)
+    local fmt = size == 2 and "I2" or "I4"
+    return setmetatable({intfmt=fmt}, {__index = FloatConverterObj})
+end
+F32 = FloatConverter(4)
+F16 = FloatConverter(2)
 
 ---`m`以上`n`以下の整数をランダムに取得する。
 ---@param m int

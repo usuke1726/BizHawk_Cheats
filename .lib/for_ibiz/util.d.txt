@@ -61,6 +61,28 @@ function FixFloatConverterObj:tof(v) end
 ---@return FixFloatConverterObj
 function FixFloatConverter(y, z) end
 
+---@param v int
+---@return number
+function itof32(v) end
+---@param v number
+---@return int
+function ftoi32(v) end
+
+---@class FloatConverterObj
+---@field protected intfmt string
+local FloatConverterObj = {}
+---@param v number
+---@return int
+function FloatConverterObj:toi(v) end
+---@param v int
+---@return number
+function FloatConverterObj:tof(v) end
+---@param size 2|4
+---@return FloatConverterObj
+local function FloatConverter(size) end
+F32 = FloatConverter(4)
+F16 = FloatConverter(2)
+
 ---負値の可能性がある1バイト値`val`を非負にする。(負の場合は1byteオーバーフロー)
 ---@param val int
 ---@return int
