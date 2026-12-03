@@ -28,6 +28,7 @@ local asm_lib = require "asm"
 local actions_lib = require "actions"
 local FAT_lib = require "FAT"
 local Nitro_lib = require "Nitro/init"
+local _3DS_lib = require "3DS/init"
 
 ---@type fun()?
 loop = nil

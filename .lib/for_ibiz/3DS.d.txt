@@ -1,0 +1,22 @@
+
+---@param addr int
+---@param q WriterQuery
+---@param num? int
+---@return int[]
+local function read_DICT(addr, q, num) end
+
+---@param addr int
+---@param writer_query WriterQuery ファイル名(`string`)または標準出力(`bool?`)
+local function read_CGFX(addr, writer_query) end
+
+local cgfx_lib = {
+    read_DICT = read_DICT,
+    read_CGFX = read_CGFX,
+}
+
+CGFX = cgfx_lib
+
+_3DS = {
+    CGFX = cgfx_lib,
+}
+
