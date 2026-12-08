@@ -987,3 +987,93 @@ function loop()
     end
 end
 ```
+
+## BGM
+
+- 音量: `0x825374` (4byte float)
+- 再生速度: `0x825378` (4byte float)
+
+`0x00******`領域を`58774100`で検索するとよい(それで得られたアドレスに`0x34`を足したのが再生速度)
+
+## video31
+
+```lua
+local function IN(v)
+    if v == 0 then return false end
+    if within(v, 0x03e000000, 0x3fffffff) then return true end
+    if within(v, 0xBB000000, 0xC0000000) then return true end
+    return false
+end
+
+---@param begin int
+---@param iend int
+---@param func? fun(v: number): number
+local function go(begin, iend, func)
+local amin, amax = 0xffffffff, 0
+func = func or function(v)
+    return v *rand(10, 15)/10 + rand(-20,20)/100
+end
+for i = begin, iend, 4 do
+    local v = r32(i)
+    if IN(v) then
+        amin = math.min(amin, i)
+        amax = math.max(amax, i)
+        v = itof32(v)
+        v = func(v)
+        w32(i, ftoi32(v))
+    end
+end
+printf("0x%08X, 0x%08X", amin, amax)
+end
+
+go(0x00C00000, 0x00CFFFFF, function(v)
+    return v*1.2
+end)
+
+go(0x00d00000, 0x00dFFFFF) -- 手
+
+local update_sound = function()
+
+local addrs = {
+0x008120B0,
+0x00814C7C,
+0x0081A414,
+0x0081CFE0,
+0x0081FBAC,
+0x00822778,
+0x00817848,
+0x00825344,
+}
+local function is_BGM(addr)
+    return r32(addr+8) ~= 0
+end
+
+local v = ValueUpdater(35, 70, 150, "isin")
+SET_LOOP("main", function()
+    v()
+    local _v = ftoi32(v.v/100)
+    local vol = ftoi32(4.0)
+    for _, a in pairs(addrs) do
+        w32(a+0x34, _v)
+        if not is_BGM(a) then
+            w32(a+0x30, vol)
+        end
+    end
+end)
+end
+
+local ready = false
+function loop()
+    if ready then return end
+    if r32(0x3a40) ~= 0 then
+        ready = true
+        print("START!!")
+        lib.timer.setTimeout(1, function()
+        go(0x01000000, 0x01fFFFFF) -- anim
+        go(0x02000000, 0x027FFFFF) -- anim
+        go(0x0041a440, 0x0081a45F) -- 文字が歪む
+        update_sound()
+        end)
+    end
+end
+```
