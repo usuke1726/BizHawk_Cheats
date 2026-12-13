@@ -1,7 +1,13 @@
 
+---@class SJISOptions
+---@field silent bool
+---@field half_space_str string
+---@field dbl_space_str string
+---@field special_table table<int, string>
+local options = {}
 
 ---@param code int
----@return string
+---@return string?
 local function to_char(code) end
 
 ---@param begin int
@@ -11,6 +17,7 @@ local function print_range(begin, inclusiveEnd, domain) end
 
 ---@class SJIS
 local __sjis = {
+    options = options,
     to_char = to_char,
     print_range = print_range,
 }
