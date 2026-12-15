@@ -246,13 +246,13 @@ local function read_JNT0(begin, writer_query, name_filter)
     if stamp ~= "JNT0" then
         local _b = btos({string.byte(stamp, 1, #stamp)})
         w:wl(string.format("wrong addr: \"JNT0\" is not contained at 0x%08X (value: %s)", begin, _b))
-        w:close()
+        w:release()
         return empty_res
     end
     local filesize = mem:r32()
     local animations = GetNameList_u32(mem)
     if not animations then
-        w:close()
+        w:release()
         return empty_res
     end
     w:wl(string.format("# JNT0\n  - range: 0x%08X -- 0x%08X (bound: 0x%X)\n  - %d Animation%s\n", begin, begin + filesize, filesize, animations.count, (animations.count > 1 and "s" or "") ))
@@ -267,7 +267,7 @@ local function read_JNT0(begin, writer_query, name_filter)
             tracks[i] = read_Animation(a, i, w, addrs_tr, addrs_rot, addrs_scl, addrs_pivot_mat, addrs_basis_mat)
         end
     end
-    w:close()
+    w:release()
     return {
         addrs_tr = addrs_tr,
         addrs_rot = addrs_rot,

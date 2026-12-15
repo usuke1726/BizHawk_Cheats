@@ -10,6 +10,9 @@ local function output(filename) end
 ---@field wl fun(self: Writer, s: string, ...)
 ---@field close fun(self: Writer)
 ---@field flush fun(self: Writer)
+local WriterObj = {}
+
+function WriterObj:release() end
 
 ---@alias WriterQuery string | boolean | Writer | number | nil
 

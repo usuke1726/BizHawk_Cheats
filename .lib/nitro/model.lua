@@ -320,13 +320,13 @@ local function read_MDL0(begin, writer_query, name_filter)
     if stamp ~= "MDL0" then
         local _b = btos({string.byte(stamp, 1, #stamp)})
         w:wl(string.format("wrong addr: \"MDL0\" is not contained at 0x%08X (value: %s)", begin, _b))
-        w:close()
+        w:release()
         return empty_res
     end
     local filesize = mem:r32()
     local models = GetNameList_u32(mem)
     if not models then
-        w:close()
+        w:release()
         return empty_res
     end
     w:wl(string.format("# MDL0\n  - range: 0x%08X -- 0x%08X (bound: 0x%X)\n  - %d Model%s\n", begin, begin + filesize, filesize, models.count, (models.count > 1 and "s" or "") ))
@@ -340,7 +340,7 @@ local function read_MDL0(begin, writer_query, name_filter)
             read_Model(begin + offset, i, w, addrs_mat, addrs_bone, addrs_mesh, name_filter)
         end
     end
-    w:close()
+    w:release()
     return {
         addrs_mat = addrs_mat,
         addrs_bone = addrs_bone,

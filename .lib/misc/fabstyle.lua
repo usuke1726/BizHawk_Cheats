@@ -123,7 +123,7 @@ local function dump_text(addr, end_addr, is_ram, writer_query)
     local text = read_text(addr, end_addr, nil, is_ram)
     local file = lib.path.w(writer_query)
     file:wl(text)
-    file:close()
+    file:release()
 end
 
 return {

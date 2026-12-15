@@ -220,7 +220,7 @@ local function dump_files(filename, RAMFNTaddr, RAMFATaddr)
             end
         end
     end
-    F:close()
+    F:release()
 end
 
 return {

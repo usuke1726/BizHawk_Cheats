@@ -20,17 +20,35 @@ end
 ---@field wl fun(self: Writer, s: string, ...)
 ---@field close fun(self: Writer)
 ---@field flush fun(self: Writer)
+---@field protected depth int
+local WriterObj = {}
+
+---@package
+function WriterObj:incr_depth()
+    if self.depth > 0 then
+        self.depth = self.depth + 1
+    end
+    return self
+end
+function WriterObj:release()
+    if self.depth <= 0 then return end
+    self.depth = self.depth - 1
+    if self.depth == 0 then
+        self:close()
+    end
+end
 
 ---何も出力しないWriterを用意する。
 ---@return Writer
 local function dummy_writer()
-    return {
+    return setmetatable({
         write = function(self, s) end,
         writeraw = function(self, s) end,
         wl = function(self, s) end,
         close = function(self) end,
         flush = function(self) end,
-    }
+        depth = 0,
+    }, {__index = WriterObj})
 end
 
 ---@alias WriterQuery string | boolean | Writer | number | nil
@@ -49,23 +67,25 @@ local function writer(filename)
     local t = type(filename)
     if t == "string" then
         local f = assert(io.open(output(filename), "w"), "ファイル " .. filename .. "のオープンに失敗しました")
-        return {
+        return setmetatable({
             write = function(self, s, ...) f:write(string.format(s, ...)) end,
             writeraw = function(self, s) f:write(s) end,
             wl = function(self, s, ...) f:write(string.format(s, ...) .. "\n") end,
             close = function(self) f:close() end,
             flush = function(self) f:flush() end,
-        }
+            depth = 1,
+        }, {__index = WriterObj})
     elseif t == "boolean" or filename == nil then
-        return {
+        return setmetatable({
             write = function(self, s, ...) console.write(string.format(s, ...)) end,
             writeraw = function(self, s) console.write(s) end,
             wl = function(self, s, ...) print(string.format(s, ...)) end,
             close = function(self) end,
             flush = function(self) end,
-        }
+            depth = 0,
+        }, {__index = WriterObj})
     elseif t == "number" then return dummy_writer()
-    else return filename
+    else return filename:incr_depth()
     end
 end
 
