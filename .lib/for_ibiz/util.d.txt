@@ -36,6 +36,15 @@ function _HEX(v, digits, no_prefix) end
 ---@param no_prefix? bool
 function _HEXP(v, digits, no_prefix) end
 
+---BE/LEを切り替える
+---@param v int
+---@return int
+function endian32(v) end
+---BE/LEを切り替える
+---@param v int
+---@return int
+function endian16(v) end
+
 ---@param v number
 ---@param y int
 ---@param z int

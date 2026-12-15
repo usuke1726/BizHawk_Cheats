@@ -24,6 +24,26 @@ local function print_hexstr(v, digits, no_prefix)
 end
 _HEXP = print_hexstr
 
+---BE/LEを切り替える
+---@param v int
+---@return int
+local function _endian32(v)
+    local r = 0
+    for i = 0, 3 do
+        r = (r<<8) | (v&0xff)
+        v = v >> 8
+    end
+    return r
+end
+---BE/LEを切り替える
+---@param v int
+---@return int
+local function _endian16(v)
+    return (v>>8)| ((v&0xff)<<8)
+end
+endian32 = _endian32
+endian16 = _endian16
+
 ---@param v number
 ---@param y int
 ---@param z int
