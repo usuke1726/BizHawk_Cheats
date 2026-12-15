@@ -1,6 +1,6 @@
 
 package.path = os.getenv("BizHawk_ULibPath") .. package.path
-lib = require "lib"
+require "lib"
 
 lib.irume.stop()
 CLS()

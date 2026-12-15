@@ -1,8 +1,8 @@
 
 package.path = os.getenv("BizHawk_ULibPath") .. package.path
-lib = require "lib"
+require "lib"
 
-print("READY")
+print("READY" .. (__3DS_MODE and " (3DS MODE)" or ""))
 
 while true do
     lib.main()

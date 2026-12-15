@@ -136,7 +136,7 @@ local _ds = {
 }
 DS = _ds
 
-return {
+lib = {
     path = pathlib,
     ds = _ds,
     main = main,
@@ -190,3 +190,4 @@ return {
     FAT = FAT_lib,
     Nitro = Nitro_lib,
 }
+return lib
