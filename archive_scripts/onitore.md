@@ -1077,3 +1077,180 @@ function loop()
     end
 end
 ```
+
+## video33
+
+```lua
+local function find(begin, iend)
+    local ret = {}
+    for i = begin, iend, 4 do
+        local v = r32(i)
+        if _3DS.lib.is_maybe_float(v) then
+            ret[i] = itof32(v)
+        end
+    end
+    return ret
+end
+
+local update_bg = (function()
+    local arr = find(0x0041c400, 0x0041cffF)
+    local origs = {}
+    local mode = {}
+    for a, v in pairs(arr) do mode[a]=1 origs[a] = arr[a] end
+    local r=  RC(40)
+    local orig_r = RC(60)
+    return function()
+        for a, orig in pairs(origs) do
+            local _v = arr[a]
+            if r() then
+                mode[a] = rand(1, 2)
+            end
+            if mode[a] == 1 then
+                _v = _v + rand(0, 5)/100
+            else
+                _v = _v - rand(0, 5)/100
+            end
+            if orig_r() then
+                _v = orig
+            end
+            arr[a] = _v
+            w32(a, ftoi32(_v))
+        end
+    end
+end)()
+
+local update_hands = (function()
+    local arr = find(0x00d88800, 0x00d8bcFF)
+    local origs = {}
+    local mode = {}
+    for a, v in pairs(arr) do mode[a]=1 origs[a] = arr[a] end
+    local r = RC(40)
+    local orig_r = RC(60)
+    local i = 0
+    local n = 45
+    return function()
+        i = (i + rand(-1, 5)) % n
+        local scl = math.sin(i*2*math.pi/n) * 0.5 + 1
+        for a, orig in pairs(origs) do
+            local _v = arr[a]
+            _v = orig * scl + rand(-10, 10)/100
+            arr[a] = _v
+            w32(a, ftoi32(_v))
+        end
+    end
+end)()
+
+-- 色々試行錯誤しすぎて投稿したバージョンのものは分からなくなった...
+local update_faces = (function()
+    local arr = find(0x018a0000, 0x027FFFFF)
+    local origs = {}
+    for a, v in pairs(arr) do origs[a] = arr[a] end
+    local r = RC(40)
+    local c = Cnt(20)
+    -- local scl = 1
+    return function()
+        if not r() then return end
+        -- local x = c:next()/c.n
+        -- if r() then
+        --     scl = rand(10, 40) / 100
+        -- end
+        for a, v in pairs(arr) do
+            local scl = rand(10, 400) / 100
+            -- local scl = rand(95, 105) / 100
+            local d = rand(-5, 5) / 50
+            -- local scl = rand(150, 200) / 100
+            -- local d = rand(-5, 5) / 2
+            -- local d = 0
+            -- w32(a, ftoi32(v*scl + rand(-40, 40)/100))
+            w32(a, ftoi32(v*scl + d))
+            -- w32(a, ftoi32(v + x*scl))
+            -- w32(a, ftoi32(rand(50, 300)/100))
+        end
+    end
+end)()
+
+local update_pitch = (function()
+local addrs = {
+0x008120B0,
+0x00814C7C,
+0x0081A414,
+0x0081CFE0,
+0x0081FBAC,
+0x00822778,
+0x00817848,
+0x00825344,
+}
+local function is_BGM(addr)
+    return addr == 0x00825344
+end
+
+return function ()
+    local pos = DS.key.get_mouse_pos()
+    local x = clamp(pos.x, 0, 400)
+    local y = clamp(pos.x, 0, 240)
+    local p = 1.0 + (x-200)/400
+    p = ftoi32(p)
+    local vol = ftoi32(1024.0)
+    for _, a in pairs(addrs) do
+        w32(a+0x34, p)
+        if not is_BGM(a) then
+            w32(a+0x30, vol)
+        end
+    end
+end
+end)()
+
+local update_z = (function()
+local SOBJ_addrs = {
+0x00CC60DC,
+0x00CC6284,
+0x00CC642C,
+0x00CC65D4,
+0x00CC677C,
+0x00CC6924,
+0x00CC6B04,
+0x00CC6CAC,
+0x00CC6E54,
+0x00CC7034,
+0x00CC7214,
+0x00CC73F4,
+0x00CC75D4,
+0x00CC77B4,
+0x00CC7994,
+0x00CC7B34,
+0x00CC7DAC,
+0x00CC7FD0,
+0x00CC81C8,
+0x00CC8370,
+0x00CC8518,
+}
+local zs = {}
+local origs = {}
+for i, addr in pairs(SOBJ_addrs) do
+    local a = addr + 0x20
+    if within(i, 11, 16) then
+        zs[a+8] = itof32(r32(a+8))
+        origs[a+8] = zs[a+8]
+    end
+end
+local r = RC(30)
+local z = ValueUpdater(90, -2000, 2000, "isin")
+return function()
+    z()
+    local _z = z.v / 100
+    for a, v in pairs(origs) do
+        zs[a] = clamp(zs[a] + rand(-8, 8), -5, 20)
+        -- zs[a] = clamp(zs[a] + rand(-8, 8), 10, 20)
+        w32(a, ftoi32(zs[a]))
+    end
+end
+end)()
+
+function loop()
+    update_bg()
+    update_hands()
+    update_faces()
+    update_pitch()
+    update_z()
+end
+```
